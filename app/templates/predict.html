@@ -9,7 +9,11 @@
 {% if error %}<div class="flash flash-danger">{{ error }}</div>{% endif %}
 
 {% if egri is not none %}
-<section class="result-card {% if result and result.difficult %}result-high{% else %}result-low{% endif %}">
+<section class="result-card {% if (result and result.difficult) or alerts %}result-high{% else %}result-low{% endif %}">
+  {% for a in alerts %}
+    <p class="flash flash-danger" role="alert"><strong>▲ Clinical alert:</strong> {{ a }}
+      <span class="small">This rule is applied outside the statistical model.</span></p>
+  {% endfor %}
   <div class="result-grid">
     <div>
       <h3>Statistical model</h3>
@@ -20,7 +24,8 @@
           <div class="meter-threshold" style="left: {{ threshold / 0.30 * 100 }}%"></div>
         </div>
         <p class="result-label">
-          {% if result.difficult %}▲ ABOVE THRESHOLD — prepare plan B{% else %}● Below threshold{% endif %}
+          {% if result.above_threshold %}▲ ABOVE THRESHOLD — prepare plan B{% elif result.difficult %}▲ Below threshold, but
+            clinical alert — prepare plan B{% else %}● Below threshold{% endif %}
         </p>
         <p class="muted small">Factors that weigh most:</p>
         <ul class="factors">

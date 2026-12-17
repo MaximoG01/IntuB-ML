@@ -105,3 +105,21 @@ def test_pages_do_not_name_the_data_authors(client):
         assert "Padova" not in body, url
         text = body.split('class="refs"')[0]  # the reference list itself may carry the citation
         assert "Cassai" not in text, url
+
+
+def test_definite_history_forces_plan_b_outside_the_model(client):
+    calm = {**ASSESSMENT, "dii": "5", "dtm": "8", "mallampati": "1", "neck_movement": "0", "can_prognath": "1",
+            "weight": "70"}
+    body = client.post("/predict", data={**calm, "history_difficult": "2"}).get_data(as_text=True)
+    assert "Clinical alert" in body and "prepare plan B" in body
+    body = client.post("/predict", data={**calm, "history_difficult": "0"}).get_data(as_text=True)
+    assert "Clinical alert" not in body and "Below threshold" in body
+
+
+def test_alert_does_not_change_the_saved_probability(app, logged_in):
+    from app.inference import active_model, predict
+    from types import SimpleNamespace
+    logged_in.post("/predict", data={**ASSESSMENT, "history_difficult": "2", "action": "save"})
+    rec = IntubationRecord.query.order_by(IntubationRecord.id.desc()).first()
+    assert rec.history_difficult == 2
+    assert abs(rec.predicted_proba - predict(rec, active_model())[0]) < 1e-9

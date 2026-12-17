@@ -143,6 +143,18 @@ def predict_features(values: Dict[str, Optional[float]], model: dict) -> Tuple[f
     return 1.0 / (1.0 + math.exp(-z)), contributions
 
 
+def clinical_alerts(r) -> List[str]:
+    """
+    Clinical rules applied OUTSIDE the model (SPEC §12): they force "prepare plan B" whatever the predicted risk,
+    and do not change the number. A definite history of difficult intubation is the strongest known sign, but the
+    training data have only 6 such patients, too few for the model to weigh it.
+    """
+    alerts = []
+    if getattr(r, "history_difficult", None) == 2:
+        alerts.append("Definite history of difficult intubation: prepare plan B whatever the model's risk.")
+    return alerts
+
+
 def predict(r, model: Optional[dict] = None) -> Optional[Tuple[float, List[dict]]]:
     """Return (probability, contributions) for a record, or None without an active model."""
     model = model or active_model()

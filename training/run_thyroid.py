@@ -73,6 +73,8 @@ CHANGES = [
     "yes/no, so the sign is left out (pattern submodel) and the page says so.",
     "Added to the comparison: lasso, decision tree, random forest, kernel SVM, the El-Ganzouri score rebuilt from "
     "the items (0-12), averaged ROC and precision-recall curves, and prediction stability [3].",
+    "A definite history of difficult intubation triggers a clinical alert outside the model ('prepare plan B' "
+    "whatever the risk): the data are too few to weigh it.",
     "These changes were decided after seeing v1 in use (not pre-specified): v2 is a protocol amendment (SPEC §12).",
 ]
 

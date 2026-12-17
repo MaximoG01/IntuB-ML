@@ -369,6 +369,9 @@ lo restringe poco in unità reali e "no → sì" valeva OR 8,5.
 4. **Stabilità delle predizioni** (Riley & Collins 2023) [3]: tutta la procedura ripetuta su 200
    bootstrap per metodo (`training/stability.py`).
 5. La fonte dei dati è citata solo come riferimento numerato [1] (in attesa dell'accordo con gli autori).
+6. **Alert clinico fuori dal modello** (deciso il 17/12/2026): storia di intubazione difficile **certa** →
+   "prepara il piano B" qualunque sia il rischio stimato (`app/inference.py::clinical_alerts`). Il numero del
+   modello resta quello calcolato, anche nel caso salvato; la pagina dice che la regola è esterna al modello.
 
 ### 12.1 Risultati (CV 5 × 20, AUC dentro i fold)
 
@@ -402,7 +405,7 @@ lo restringe poco in unità reali e "no → sì" valeva OR 8,5.
   storia **2,0 (1,2–1876)**; mandibola non protrudibile 0,69 (0,004–1,02).
   L'IC della storia mostra che **i dati non sanno stimare** il peso di quel segno: né 8,5 (v1) né 2,0 (v2)
   sono affidabili. Il v2 sceglie la stima prudente. Una storia *certa* da sola porta il paziente di
-  riferimento al 13%, sotto soglia: clinicamente resta motivo di piano B.
+  riferimento al 13%, sotto soglia: per questo c'è l'alert clinico del punto 6.
 - Prossimo passo proposto: logistica bayesiana con prior dagli odds ratio della letteratura per i segni
   rari, e validazione esterna sui casi raccolti con l'app (`training/run_local_cases`).
 

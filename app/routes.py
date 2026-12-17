@@ -16,7 +16,8 @@ from app.ml import (
     InsufficientDataError,
 )
 from app.egri import egri_from_record, NECK_MOVEMENT_CHOICES, HISTORY_CHOICES
-from app.inference import THYROID_REFERENCE, active_model, study_models, teaching_data, predict as predict_proba
+from app.inference import (THYROID_REFERENCE, active_model, clinical_alerts, study_models, teaching_data,
+                           predict as predict_proba)
 
 bp = Blueprint("main", __name__)
 
@@ -153,6 +154,7 @@ def predict():
     """
     result = None
     egri = None
+    alerts = []
     saved_record_id = None
     err = None
     model = active_model()
@@ -169,10 +171,13 @@ def predict():
         if data is not None:
             dummy = SimpleNamespace(**data)
             egri = egri_from_record(dummy)
+            alerts = clinical_alerts(dummy)
             pred = predict_proba(dummy, model)
             if pred is not None:
                 proba, contributions = pred
-                result = {"probability": proba, "difficult": proba >= DIFFICULT_THRESHOLD,
+                # an alert forces "plan B" but leaves the model's number as it is (saved unchanged too)
+                result = {"probability": proba, "above_threshold": proba >= DIFFICULT_THRESHOLD,
+                          "difficult": proba >= DIFFICULT_THRESHOLD or bool(alerts),
                           "contributions": contributions}
 
             if request.form.get("action") == "save":
@@ -196,6 +201,7 @@ def predict():
         "predict.html",
         result=result,
         egri=egri,
+        alerts=alerts,
         model=model,
         threshold=DIFFICULT_THRESHOLD,
         saved_record_id=saved_record_id,

@@ -6,6 +6,7 @@ Created: 2026-12-17 · ridge logistic regression (L2, C=0.359; yes/no signs on t
 - Yes/no signs are no longer standardized before the ridge penalty: they stay on their 0/1 scale, continuous predictors are divided by 2 SD [4]. In v1 a rare sign (history of difficult intubation: 6 patients) got a very large weight (OR 8.5 for yes vs no).
 - In the app a 'Questionable' history of difficult intubation is not counted as 'yes': the dataset records only yes/no, so the sign is left out (pattern submodel) and the page says so.
 - Added to the comparison: lasso, decision tree, random forest, kernel SVM, the El-Ganzouri score rebuilt from the items (0-12), averaged ROC and precision-recall curves, and prediction stability [3].
+- A definite history of difficult intubation triggers a clinical alert outside the model ('prepare plan B' whatever the risk): the data are too few to weigh it.
 - These changes were decided after seeing v1 in use (not pre-specified): v2 is a protocol amendment (SPEC §12).
 
 ## Data

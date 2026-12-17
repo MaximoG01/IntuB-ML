@@ -26,6 +26,9 @@
   without other signs from 7% to 39%. The cause: only 6 of the 500 patients had a history of difficult intubation
   (4 of them with Cormack 3–4), and the way the signs were rescaled let that rare sign escape the penalty.</p>
 <ul>{% for c in model.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+<p>The data cannot tell how much a history of difficult intubation weighs (6 patients: the 95% interval of its odds
+  ratio is very wide). So the app adds a <strong>clinical alert outside the model</strong>: with a <em>definite</em>
+  history it always says "prepare plan B", whatever the predicted risk, and shows the model's number unchanged.</p>
 <p class="muted">These changes were decided after seeing version 1, so they are a declared amendment to the protocol
   (SPEC §12), not part of the original plan.</p>
 {% endif %}
