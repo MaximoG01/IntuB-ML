@@ -360,8 +360,10 @@ lo restringe poco in unità reali e "no → sì" valeva OR 8,5.
 **Cosa cambia** (deciso *dopo* aver visto il v1: è un emendamento, non parte del protocollo iniziale):
 1. Segni sì/no lasciati su scala 0/1, continue (DTM, BMI) divise per 2 DS (Gelman 2008) [4]:
    `training/preprocess.py::ItemScaler`. Stessi 7 predittori, stessa CV annidata per la penalità.
-2. Nell'app "Questionable" **non è contato**: il segno viene lasciato fuori (sottomodello) e la pagina
-   lo dice. "Definite" = sì.
+2. Nell'app "Questionable" vale **metà di "Definite"**, come in El-Ganzouri (1 punto contro 2): metà del
+   contributo in log-odds. È un'assunzione (i dati hanno solo sì/no), dichiarata nella pagina. "Definite" = sì.
+   (Prima versione del 17/12/2026: "Questionable" lasciato fuori come campo vuoto, cioè uguale a "No";
+   cambiato lo stesso giorno perché così una storia dubbia non pesava nulla.)
 3. Confronto allargato: lasso (L1), albero decisionale, random forest, SVM con kernel RBF, oltre a
    ridge v1/v2, boosting e rete; El-Ganzouri anche come **punteggio 0–12 ricostruito dagli item**
    (Mallampati II = 0, collo limitato = 1, storia = 2: approssimazioni; concorda con il ≥ 4 del dataset

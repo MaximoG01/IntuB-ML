@@ -73,11 +73,11 @@ def test_missing_sign_uses_submodel_not_median():
     assert abs(nothing - y.mean()) < 1e-4            # nothing given: the prevalence
 
 
-def test_history_questionable_is_left_out_in_v2():
+def test_history_questionable_counts_half_in_v2():
     base = dict(age=50, sex="F", weight=80.0, height=160.0, asa=None, emergency=None, mallampati=None,
                 dii=None, dtm=None, neck_movement=None, can_prognath=None)
     get = lambda h: inference.record_features(SimpleNamespace(**base, history_difficult=h))
-    assert [get(h)["history_difficult"] for h in (0, 1, 2, None)] == [0.0, None, 1.0, None]
+    assert [get(h)["history_difficult"] for h in (0, 1, 2, None)] == [0.0, 0.5, 1.0, None]
     assert [get(h)["history_difficult_any"] for h in (0, 1, 2)] == [0.0, 1.0, 1.0]  # v1 coding unchanged
 
 

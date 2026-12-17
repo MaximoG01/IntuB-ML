@@ -1,3 +1,5 @@
+import re
+
 from app.models import IntubationRecord
 
 ASSESSMENT = {"age": "62", "sex": "M", "weight": "95", "height": "175", "asa": "2", "emergency": "0",
@@ -87,14 +89,16 @@ def test_admin_creates_user(app, logged_in):
     assert "already exists" in logged_in.post("/users", data=data).get_data(as_text=True)
 
 
-def test_questionable_history_is_not_counted(client):
+def test_questionable_history_counts_half(client):
     from app.inference import active_model
     if "history_difficult" not in (active_model() or {}).get("features", []):
-        return  # only the v2 model leaves a questionable history out
+        return  # only the v2 model has the 0 / 0.5 / 1 coding
     page = lambda h: client.post("/predict", data={**ASSESSMENT, "history_difficult": h}).get_data(as_text=True)
     body = page("1")
-    assert "questionable</strong>: not counted" in body
-    assert "Not given: History" not in body
+    assert "counted as half of a" in body and "Not given: History" not in body
+    risk = lambda b: float(re.search(r'result-number">([\d.]+)%', b).group(1))
+    no, q, d = risk(page("0")), risk(body), risk(page("2"))
+    assert no < q < d
 
 
 def test_pages_do_not_name_the_data_authors(client):

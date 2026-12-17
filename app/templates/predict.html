@@ -37,11 +37,11 @@
         {% set questionable = request.form.get("history_difficult") == "1"
              and "history_difficult" in (model.features if model else []) %}
         {% if questionable %}
-          <p class="muted small">History of difficult intubation <strong>questionable</strong>: not counted. The training
-            data record only "yes" or "no", so the risk comes from a model without this sign. A doubtful history is still
-            a clinical reason to prepare plan B.</p>
+          <p class="muted small">History of difficult intubation <strong>questionable</strong>: counted as half of a
+            definite history, as in El-Ganzouri (1 point instead of 2). The training data record only "yes" or "no", so
+            this half weight is an assumption, not a measured effect.</p>
         {% endif %}
-        {% set omitted = result.contributions|selectattr("omitted")|rejectattr("feature", "equalto", "history_difficult" if questionable else "")|map(attribute="label")|list %}
+        {% set omitted = result.contributions|selectattr("omitted")|map(attribute="label")|list %}
         {% if omitted %}
           <p class="muted small">Not given: {{ omitted|join(", ") }}. The risk comes from a model fitted without
             {{ "it" if omitted|length == 1 else "them" }}, not from guessing the value.</p>

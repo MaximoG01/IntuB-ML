@@ -48,7 +48,9 @@
     <div><label for="can_prognath">Can protrude the jaw</label>
       {{ select("can_prognath", [(1, "Yes"), (0, "No")]) }}</div>
     <div><label for="history_difficult">History of difficult intubation</label>
-      {{ select("history_difficult", [(0, "No"), (1, "Questionable"), (2, "Definite")]) }}</div>
+      {{ select("history_difficult", [(0, "No"), (1, "Questionable"), (2, "Definite")]) }}
+      <p class="muted small">Questionable = vague or undocumented (e.g. "I was told it was hard", broken teeth or severe
+        sore throat after anaesthesia); it counts half of Definite. Definite = documented.</p></div>
   </div>
   <p class="muted">The El-Ganzouri score (0–12) is computed from the items; weight is the one entered above.</p>
 </fieldset>

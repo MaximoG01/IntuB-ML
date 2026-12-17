@@ -95,8 +95,9 @@ def record_features(r) -> Dict[str, Optional[float]]:
         "neck_limited": flag(neck is not None and neck >= 1, neck),  # 0 = > 90°
         "no_prognath": flag(prognath is False, prognath),
         "history_difficult_any": flag(history is not None and history >= 1, history),  # v1: doubtful = yes
-        # v2 (SPEC §12): the data record only yes/no, so "Questionable" (1) is left out, not counted as "yes"
-        "history_difficult": None if history is None or history == 1 else float(history == 2),
+        # v2 (SPEC §12): the data record only yes/no; "Questionable" counts half of "Definite", as in El-Ganzouri
+        # (1 point vs 2). An assumption, not estimated from data: it halves the log-odds contribution.
+        "history_difficult": None if history is None else {0: 0.0, 1: 0.5, 2: 1.0}.get(int(history)),
 
         "age": float(r.age) if r.age is not None else None,
         "sex_male": 1.0 if sex == "M" else 0.0 if sex == "F" else None,
