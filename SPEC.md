@@ -282,15 +282,14 @@ Med 2019), dominio per dominio.
 - Il modello attivo dell'app è ora `laryngoscope-lr-v1` (predizione per lama Macintosh); in pratica
   equivale a "in un obeso prepara sempre il piano B" e non distingue tra pazienti.
 
-## 11. Studio sulla chirurgia tiroidea (Padova) — protocollo
+## 11. Studio sulla chirurgia tiroidea — protocollo
 
 Pre-specificato il 02/11/2026. **Già visti prima di scriverlo**: numero di eventi e tabelle
 univariate di Mallampati ≥ III, El-Ganzouri ≥ 4, DTM ≤ 6,5, apertura bocca, collo, storia,
 circonferenza del collo e BMI contro il Cormack (tutti associati tranne il collo, debole).
 Non visti: nessun modello multivariabile, nessuna metrica.
 
-**Dati.** De Cassai A et al., *PLoS ONE* 2019;14:e0212976 (Azienda Ospedaliera di Padova),
-file "S1 Database" (CC-BY 4.0). Studio prospettico osservazionale: 500 adulti per tiroidectomia;
+**Dati.** Coorte pubblicata [1], file "S1 Database" (CC-BY 4.0). Studio prospettico osservazionale: 500 adulti per tiroidectomia;
 **esclusi i pazienti con intubazione difficile prevista** (protocollo v1.4, §4).
 
 **Esito.** Cormack 3–4 con lama curva convenzionale: colonna `CORMACK (<3=0)`, **48 eventi (9,6%)**.
@@ -321,7 +320,7 @@ Mallampati, collo e storia esistono solo come sì/no (il dataset non ha le class
 si ricavano tutte dal form "Valuta" (Mallampati ≥ 3, apertura bocca < 4 cm, DTM, collo ≤ 90°,
 prognatismo, storia di intubazione difficile dubbia o certa, BMI).
 
-### 11.1 Risultati (02/11/2026) — `models/thyroid-lr-v1/`, **modello attivo dell'app**
+### 11.1 Risultati (02/11/2026) — `models/thyroid-lr-v1/` (sostituito dal v2, §12)
 
 | Modello | AUC (dentro i fold, 5 × 20) | Sensibilità @15% | Segnalati @15% |
 |---|---|---|---|
@@ -349,3 +348,68 @@ prognatismo, storia di intubazione difficile dubbia o certa, BMI).
   per predittore e item già dicotomizzati), applicabilità **preoccupazione alta** (solo tiroide).
 - Nell'app: paziente senza fattori di rischio 5%, paziente con molti fattori 87% (prova del 02/11/2026).
   Fuori dalla chirurgia tiroidea il rischio assoluto può essere diverso: serve una validazione esterna.
+
+## 12. Emendamento: modello `thyroid-lr-v2` (17/12/2026)
+
+**Perché.** Provato online, il v1 "saltava" su una sola risposta: storia di intubazione difficile
+**dubbia** contata come "sì" → un paziente senza altri segni passava dal 7% al 39%. Nei dati la storia
+è solo sì/no e i "sì" sono **6 pazienti (4 con Cormack 3–4)**. Causa tecnica: il v1 standardizzava
+ogni colonna (DS = 1) prima della penalità L2; per un segno raro 1 DS è un passo piccolo, la penalità
+lo restringe poco in unità reali e "no → sì" valeva OR 8,5.
+
+**Cosa cambia** (deciso *dopo* aver visto il v1: è un emendamento, non parte del protocollo iniziale):
+1. Segni sì/no lasciati su scala 0/1, continue (DTM, BMI) divise per 2 DS (Gelman 2008) [4]:
+   `training/preprocess.py::ItemScaler`. Stessi 7 predittori, stessa CV annidata per la penalità.
+2. Nell'app "Questionable" **non è contato**: il segno viene lasciato fuori (sottomodello) e la pagina
+   lo dice. "Definite" = sì.
+3. Confronto allargato: lasso (L1), albero decisionale, random forest, SVM con kernel RBF, oltre a
+   ridge v1/v2, boosting e rete; El-Ganzouri anche come **punteggio 0–12 ricostruito dagli item**
+   (Mallampati II = 0, collo limitato = 1, storia = 2: approssimazioni; concorda con il ≥ 4 del dataset
+   nel 97% dei pazienti). Curve ROC e precision-recall mediate sulle 20 ripetizioni.
+4. **Stabilità delle predizioni** (Riley & Collins 2023) [3]: tutta la procedura ripetuta su 200
+   bootstrap per metodo (`training/stability.py`).
+5. La fonte dei dati è citata solo come riferimento numerato [1] (in attesa dell'accordo con gli autori).
+
+### 12.1 Risultati (CV 5 × 20, AUC dentro i fold)
+
+| Modello | Tipo | AUC | AUPRC | Pendenza calibr. | Sens. @15% | Segnalati @15% |
+|---|---|---|---|---|---|---|
+| El-Ganzouri ≥ 4 (regola fissa) | regola | 0,60 | — | — | 27% | 10% |
+| El-Ganzouri punteggio 0–12 (ricalibrato) | lineare | 0,69 | 0,25 | 0,96 | 40% | 15% |
+| Solo Mallampati ≥ III | lineare | 0,64 | 0,16 | 1,06 | 38% | 13% |
+| **Ridge v2 (attivo)** | lineare | **0,735** | 0,29 | 0,98 | 38% | 15% |
+| Ridge v1 | lineare | 0,738 | 0,31 | 1,12 | 35% | 13% |
+| Lasso | lineare | 0,73 | 0,28 | 0,87 | 37% | 15% |
+| Random forest | non lineare | 0,72 | 0,23 | 0,99 | 43% | 20% |
+| Rete neurale MLP 8 | non lineare | 0,69 | 0,27 | 0,78 | 41% | 17% |
+| Albero decisionale (prof. 3) | non lineare | 0,68 | 0,18 | 0,32 | 39% | 21% |
+| Gradient boosting | non lineare | 0,68 | 0,21 | 0,46 | 39% | 19% |
+| SVM kernel RBF | non lineare | 0,53 | 0,17 | 0,80 | 8% | 3% |
+
+- **Lineare vs non lineare**: nessun modello non lineare batte la logistica penalizzata; albero e
+  boosting sono mal calibrati, la SVM non discrimina. Con 48 eventi si stimano pochi pesi, non
+  interazioni o curve.
+- **Overfitting**: no. Bootstrap di Harrell: v2 AUC apparente 0,77 → corretta 0,746, pendenza corretta
+  1,18 (penalità un po' prudente). Senza penalità pendenza corretta 0,83 (overfitting lieve).
+- **Un segno alla volta** (paziente di riferimento 7%): storia di intubazione difficile v1 39% → **v2 13%**;
+  Mallampati + storia 60% → 27%; molti segni insieme 48% → 53%. Gli altri segni quasi invariati.
+- **Stabilità** (variazione media del rischio di un paziente tra modelli bootstrap, MAPE): ridge v2
+  2,7 punti %, v1 2,4, lasso 2,5, random forest 2,5, boosting 5,0, albero 5,6. Il v2 **non è più stabile
+  in media** del v1: corregge il peso del segno raro, non l'instabilità generale (che è quella attesa con
+  48 eventi). ~13% dei pazienti cambia lato della soglia in > 20% dei modelli bootstrap.
+- **OR del v2** (IC bootstrap): Mallampati III–IV 2,4 (1,3–6,1); apertura < 4 cm 1,8 (0,8–4,4);
+  DTM 0,85 per cm (0,69–0,96); BMI 1,6 per 5 kg/m² (1,3–2,5); collo 1,1 (0,5–2,2);
+  storia **2,0 (1,2–1876)**; mandibola non protrudibile 0,69 (0,004–1,02).
+  L'IC della storia mostra che **i dati non sanno stimare** il peso di quel segno: né 8,5 (v1) né 2,0 (v2)
+  sono affidabili. Il v2 sceglie la stima prudente. Una storia *certa* da sola porta il paziente di
+  riferimento al 13%, sotto soglia: clinicamente resta motivo di piano B.
+- Prossimo passo proposto: logistica bayesiana con prior dagli odds ratio della letteratura per i segni
+  rari, e validazione esterna sui casi raccolti con l'app (`training/run_local_cases`).
+
+## Bibliografia
+
+1. De Cassai A et al. PLoS ONE 2019;14(2):e0212976. doi:10.1371/journal.pone.0212976 (S1 Database, CC-BY 4.0).
+2. El-Ganzouri AR et al. Anesth Analg 1996;82:1197-204.
+3. Riley RD, Collins GS. Stability of clinical prediction models developed using statistical or machine
+   learning methods. Biom J 2023;65:e2200302.
+4. Gelman A. Scaling regression inputs by dividing by two standard deviations. Stat Med 2008;27:2865-73.

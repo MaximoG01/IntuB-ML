@@ -14,11 +14,12 @@
 {% set primary = model.primary or "Penalized logistic (L2)" %}
 {% set thr = (model.threshold * 100)|round|int %}
 <section class="card">
-  <p><strong>Padova thyroid-surgery model</strong> <span class="muted small">({{ model.name }}, trained on {{ model.created }})</span></p>
+  <p><strong>Thyroid-surgery model</strong> <span class="muted small">({{ model.name }}, trained on {{ model.created }})</span></p>
   <p>Type: <strong>logistic regression with an L2 penalty</strong>, i.e. a weighted sum of bedside signs turned into a
     probability, with the weights deliberately shrunk so that the model does not learn 500 patients by heart.
+    It is a <em>linear</em> model: each sign adds the same amount to the log-odds whatever the others are.
     <a href="{{ url_for('main.blog_post', slug='how-the-model-was-built') }}">How it was built, and try the penalty yourself →</a></p>
-  <p>Data: {{ td.source }} — {{ td.n }} patients{% if td.population %} ({{ td.population }}){% endif %},
+  <p>Data: {{ td.source }}{% if td.reference %} <a href="#refs">[{{ td.reference }}]</a>{% endif %} — {{ td.n }} patients{% if td.population %} ({{ td.population }}){% endif %},
     {{ td.events }} with Cormack 3–4 ({{ (td.prevalence * 100)|round(1) }}%).
     Variables: {{ model.features|map("feature_label")|join(", ") }}.</p>
   {% if model.limitations %}
@@ -26,6 +27,10 @@
     <ul>{% for l in model.limitations %}<li>{{ l|replace("**", "") }}</li>{% endfor %}</ul>
   {% endif %}
   <p class="muted small">Validation: {{ v.method }}. In brackets: 2.5–97.5% range across repeats.</p>
+  {% if model.changes %}
+    <details><summary>What changed from {{ model.previous }}</summary>
+      <ul>{% for c in model.changes %}<li>{{ c }}</li>{% endfor %}</ul></details>
+  {% endif %}
 </section>
 
 <h3>1. Calibration — does the predicted risk match the observed one?</h3>
@@ -34,18 +39,31 @@
 <div class="chart"><canvas id="calChart"></canvas></div>
 
 <h3>2. Discrimination (ROC curve)</h3>
-<p class="muted">How well the model separates difficult from easy cases. Diagonal = chance (AUC 0.5).</p>
+<p class="muted">How well the model separates difficult from easy cases. Diagonal = chance (AUC 0.5).
+  {% if v.egri_rule and v.egri_rule.score_curves %}El-Ganzouri is drawn as its 0–12 score rebuilt from the items (a curve) and
+  as the ≥ 4 rule used at the bedside (a single point). Model curves are averaged over the cross-validation repeats;
+  the El-Ganzouri score is not trained, so its curve uses all patients. The other models are in the table (section 4).{% endif %}</p>
 <div class="chart"><canvas id="rocChart"></canvas></div>
 
+{% if v.egri_rule and v.egri_rule.score_curves %}
+<h3>2b. Precision-recall curve</h3>
+<p class="muted">With a rare outcome the ROC curve can look good while most alarms are false. Here: of the patients
+  flagged (y axis, precision = PPV), how many really had Cormack 3–4, for each share of difficult cases caught
+  (x axis, recall = sensitivity). The grey line is the prevalence ({{ "%.1f"|format(td.prevalence * 100) }}%): what
+  flagging at random would give.</p>
+<div class="chart"><canvas id="prChart"></canvas></div>
+{% endif %}
+
 <h3>3. Clinical usefulness (decision curve)</h3>
-<p class="muted">Net benefit across thresholds, compared with "always prepare plan B" and "never".
-  A useful model lies above both reference lines.</p>
+<p class="muted">Net benefit across thresholds, compared with "always prepare plan B" and "never"{% if v.egri_rule and v.egri_rule.net_benefit %}
+  and with the El-Ganzouri ≥ 4 rule{% endif %}. A useful model lies above the reference lines.</p>
 <div class="chart"><canvas id="dcaChart"></canvas></div>
 
 <h3>4. Model comparison (same folds, same metrics)</h3>
 <div class="table-wrap">
 <table class="table">
-  <thead><tr><th>Model</th><th>AUC</th><th>Brier</th>
+  <thead><tr><th>Model</th>{% if (res.values()|first).family %}<th>Type</th>{% endif %}<th>AUC</th>
+    {% if (res.values()|first).curves %}<th>AUPRC</th>{% endif %}<th>Brier</th><th>Calibr. slope</th>
     <th>Sensitivity @{{ thr }}%</th><th>Flagged @{{ thr }}%</th></tr></thead>
   <tbody>
   {% for name, r in res.items() %}
@@ -53,8 +71,11 @@
     {% set auc = r.auc_fold or m.auc %}
     <tr {% if name == primary %}class="row-active"{% endif %}>
       <td>{{ name }}{% if name == primary %} ◀ active{% endif %}</td>
+      {% if r.family %}<td class="muted small">{{ r.family }}</td>{% endif %}
       <td>{{ "%.2f"|format(auc.mean) }} <span class="muted">({{ "%.2f"|format(auc.lo) }}–{{ "%.2f"|format(auc.hi) }})</span></td>
+      {% if r.curves %}<td>{{ "%.2f"|format(r.curves.auprc) }}</td>{% endif %}
       <td>{{ "%.3f"|format(m.brier.mean) }}</td>
+      <td>{{ "%.2f"|format(m.cal_slope.mean) }}</td>
       <td>{{ "%.0f"|format(m.sensitivity.mean * 100) }}%</td>
       <td>{{ "%.0f"|format(m.flagged.mean * 100) }}%</td>
     </tr>
@@ -73,7 +94,7 @@
 <table class="table">
   <thead><tr><th>Model</th><th>Apparent AUC</th><th>Corrected AUC</th><th>Corrected slope</th></tr></thead>
   <tbody>
-    {% for title, o in [("Penalized logistic (active)", v.optimism), ("Unpenalized logistic", v.optimism_unpenalized)] if o %}
+    {% for title, o in [("Penalized logistic (active)", v.optimism), ("Ridge v1 (standardized signs)", v.optimism_v1), ("Unpenalized logistic", v.optimism_unpenalized)] if o %}
     <tr><td>{{ title }}</td><td>{{ "%.2f"|format(o.auc.apparent) }}</td><td>{{ "%.2f"|format(o.auc.corrected) }}</td>
       <td>{{ "%.2f"|format(o.cal_slope.corrected) }}</td></tr>
     {% endfor %}
@@ -87,6 +108,17 @@
 {% endif %}
 {% endif %}
 
+{% if model.effects %}
+<h3>6. Odds ratios</h3>
+<p class="muted">How much each sign multiplies the odds of Cormack 3–4, the others being equal. In brackets the bootstrap 95% interval.
+  Wide intervals = few patients with that sign.</p>
+<ul>
+  {% for e in model.effects %}
+    <li>{{ e.feature|feature_label }} ({{ e.per }}): OR {{ "%.2f"|format(e.or) }}
+      <span class="muted">({{ "%.2f"|format(e.lo) }}–{{ "%.2f"|format(e.hi) }})</span></li>
+  {% endfor %}
+</ul>
+{% else %}
 <h3>6. Coefficients (odds ratio per standard deviation)</h3>
 <ul>
   {% for f, c in model.coef.items() %}
@@ -94,25 +126,71 @@
       {% if model.coef_ci %}<span class="muted">(95% CI {{ "%.2f"|format(model.coef_ci[f].lo|exp) }}–{{ "%.2f"|format(model.coef_ci[f].hi|exp) }})</span>{% endif %}</li>
   {% endfor %}
 </ul>
+{% endif %}
+
+{% if v.scenarios %}
+<h3>6b. One sign at a time</h3>
+<p class="muted">A reference patient with no risk sign, then one sign added at a time. A model that depends on the
+  whole picture should move gradually; one that jumps on a single rare sign is fragile.</p>
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>Patient</th><th>{{ model.previous or "previous" }}</th><th>{{ model.name }} (active)</th></tr></thead>
+  <tbody>
+  {% for s in v.scenarios %}
+    <tr><td>{{ s.scenario }}</td><td>{{ s.v1|pct if s.v1 is defined else "—" }}</td><td><strong>{{ s.v2|pct }}</strong></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if v.stability %}
+<h3>6c. How stable are the predictions? <a href="#refs">[3]</a></h3>
+<p class="muted">The whole procedure was repeated on {{ (v.stability.values()|first).n_boot }} resamples of the same
+  patients (bootstrap). If a model were robust, each patient would get about the same risk every time.
+  MAPE = average change of a patient's risk, in percentage points; "flip" = how often the patient lands on the other side
+  of the {{ thr }}% threshold.</p>
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>Method</th><th>MAPE</th><th>MAPE, 10% least stable</th><th>Mean flip</th><th>Patients flipping in &gt; 20% of models</th></tr></thead>
+  <tbody>
+  {% for name, r in v.stability.items() %}
+    <tr {% if name == primary %}class="row-active"{% endif %}><td>{{ name }}</td>
+      <td>{{ "%.1f"|format(r.mape * 100) }}</td><td>{{ "%.1f"|format(r.mape_p90 * 100) }}</td>
+      <td>{{ "%.0f"|format(r.flip_mean * 100) }}%</td><td>{{ "%.0f"|format(r.patients_flip_gt20 * 100) }}%</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">Instability plot: patients grouped by the risk the model gives them (x); the band shows where 95% of
+  the bootstrap models put the same patients (y). Narrow band = stable.</p>
+<div class="chart"><canvas id="stabChart"></canvas></div>
+{% endif %}
 
 {% if v.sample_size or v.external_vitaldb or v.sensitivity_macintosh or v.egri_rule %}
 <h3>7. Comparisons and secondary analyses</h3>
 <ul>
   {% if v.egri_rule %}{% set m0 = v.egri_rule %}
-    <li><strong>El-Ganzouri ≥ 4 as a fixed rule</strong> (the clinical reference): AUC {{ "%.2f"|format(m0.auc) }},
+    <li><strong>El-Ganzouri ≥ 4 as a fixed rule</strong> (the clinical reference{% if model.references %} <a href="#refs">[2]</a>{% endif %}): AUC {{ "%.2f"|format(m0.auc) }},
       sensitivity {{ "%.0f"|format(m0.sensitivity * 100) }}%, specificity {{ "%.0f"|format(m0.specificity * 100) }}%,
       flagged {{ "%.0f"|format(m0.flagged * 100) }}%.</li>
+    {% if m0.score_auc %}
+    <li><strong>El-Ganzouri score 0–12</strong>, rebuilt from the items (untrained): AUC {{ "%.2f"|format(m0.score_auc.auc) }}
+      ({{ "%.2f"|format(m0.score_auc.lo) }}–{{ "%.2f"|format(m0.score_auc.hi) }}). Mallampati, neck and history exist only
+      as yes/no in the data, so the score is approximate; it agrees with the dataset's own ≥ 4 in
+      {{ "%.0f"|format(m0.agreement_with_dataset * 100) }}% of patients.</li>
+    {% endif %}
   {% endif %}
   {% if v.thyroid_model %}
-    <li><strong>+ neck circumference</strong> (thyroid only): AUC {{ "%.2f"|format(v.thyroid_model.auc_fold.mean) }},
-      corrected {{ "%.2f"|format(v.thyroid_model.optimism.auc.corrected) }}.</li>
+    <li><strong>+ neck circumference</strong> (thyroid only): AUC {{ "%.2f"|format(v.thyroid_model.auc_fold.mean) }}{% if v.thyroid_model.optimism %},
+      corrected {{ "%.2f"|format(v.thyroid_model.optimism.auc.corrected) }}{% endif %}.</li>
   {% endif %}
   {% if v.sensitivity_macintosh %}{% set s = v.sensitivity_macintosh %}
     <li><strong>Macintosh blade only</strong> ({{ s.n }} patients, {{ s.events }} events): AUC {{ "%.2f"|format(s.auc_fold.mean) }}.</li>
   {% endif %}
   {% if v.external_vitaldb %}{% set e = v.external_vitaldb %}
     <li><strong>The VitalDB model on these patients</strong>: AUC {{ "%.2f"|format(e.auc_ci.auc) }}
-      (IC 95% {{ "%.2f"|format(e.auc_ci.lo) }}–{{ "%.2f"|format(e.auc_ci.hi) }}); prevede in media
+      (95% CI {{ "%.2f"|format(e.auc_ci.lo) }}–{{ "%.2f"|format(e.auc_ci.hi) }}); mean predicted risk
       {{ "%.1f"|format(e.mean_predicted * 100) }}% vs {{ "%.1f"|format(e.observed * 100) }}% observed.
       A model trained where the outcome is rare underestimates the risk where it is common.</li>
   {% endif %}
@@ -143,6 +221,13 @@
 </div>
 {% endif %}
 
+{% if model.references %}
+<section class="refs" id="refs">
+  <h3>References</h3>
+  <ol class="small">{% for r in model.references %}<li>{{ r }}</li>{% endfor %}</ol>
+</section>
+{% endif %}
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script>
   const RES = {{ res | tojson }};
@@ -170,7 +255,42 @@
     options: { maintainAspectRatio: false, scales: { x: lin("Predicted risk", calMax), y: lin("Observed risk", calMax) } }
   });
 
-  new Chart(document.getElementById("rocChart"), {
+  const EG = {{ (v.egri_rule or {}) | tojson }};
+  const pct = x => Math.round(x * 100) + "%";
+  const tip = { callbacks: { label: c => c.dataset.label.split(" (")[0] + ": " + pct(c.parsed.x) + ", " + pct(c.parsed.y) } };
+  if (EG.score_curves) {
+    // at most four series (active, previous version, El-Ganzouri, random forest) + references; the rest are in the table
+    const SER = { [ACTIVE]: ["#2a78d6", []], "Ridge logistic v1 (L2, standardized)": ["#52514e", [6, 4]],
+                  "Random forest": ["#1baf7a", []] };
+    const pick = Object.keys(SER).filter(n => RES[n]);
+    const EGC = "#eb6834";
+    const series = (key, label) => pick.map(n => ({
+        label: n + " (" + label + " " + (key === "tpr" ? auc(RES[n]) : RES[n].curves.auprc).toFixed(2) + ")",
+        data: RES[n].curves.grid.map((g, i) => ({ x: g, y: RES[n].curves[key][i] })),
+        borderColor: SER[n][0], borderDash: SER[n][1], borderWidth: n === ACTIVE ? 3 : 2, pointRadius: 0, pointHitRadius: 8 }));
+    const egLine = (key, label) => ({ label: "El-Ganzouri score 0–12" + label,
+        data: EG.score_curves.grid.map((g, i) => ({ x: g, y: EG.score_curves[key][i] })),
+        borderColor: EGC, borderWidth: 2, pointRadius: 0, pointHitRadius: 8 });
+    const egPoint = (x, y) => ({ label: "El-Ganzouri ≥ 4 rule", type: "scatter", data: [{ x: x, y: y }],
+        backgroundColor: EGC, borderColor: "#fff", borderWidth: 2, pointRadius: 7, pointStyle: "rectRot" });
+    new Chart(document.getElementById("rocChart"), {
+      type: "line",
+      data: { datasets: [...series("tpr", "AUC"), egLine("tpr", " (AUC " + EG.score_auc.auc.toFixed(2) + ")"),
+        egPoint(1 - EG.specificity, EG.sensitivity),
+        { label: "Chance", data: [{x: 0, y: 0}, {x: 1, y: 1}], borderColor: "#9aa5b1", borderDash: [6, 6], pointRadius: 0 }] },
+      options: { maintainAspectRatio: false, parsing: false, plugins: { tooltip: tip },
+        scales: { x: lin("1 − specificity (false positives)", 1), y: lin("Sensitivity", 1) } }
+    });
+    const prev = {{ td.prevalence }};
+    new Chart(document.getElementById("prChart"), {
+      type: "line",
+      data: { datasets: [...series("precision", "AUPRC"), egLine("precision", ""),
+        egPoint(EG.sensitivity, EG.ppv),
+        { label: "Prevalence (random flagging)", data: [{x: 0, y: prev}, {x: 1, y: prev}], borderColor: "#9aa5b1", borderDash: [6, 6], pointRadius: 0 }] },
+      options: { maintainAspectRatio: false, parsing: false, plugins: { tooltip: tip },
+        scales: { x: lin("Recall = sensitivity", 1), y: lin("Precision = PPV", 1) } }
+    });
+  } else new Chart(document.getElementById("rocChart"), {
     type: "line",
     data: { datasets: Object.entries(RES).filter(([n]) => !n.startsWith("No model")).map(([n, r]) => ({
         label: n + " (AUC " + auc(r).toFixed(2) + ")",
@@ -186,13 +306,35 @@
     type: "line",
     data: { labels: t.map(x => Math.round(x * 100) + "%"), datasets: [
       { label: "Active model", data: RES[ACTIVE].dca.net_benefit, borderColor: COLORS[ACTIVE], borderWidth: 3, pointRadius: 0 },
-      { label: "Always prepare", data: REF.treat_all, borderColor: "#c2410c", borderDash: [4, 4], pointRadius: 0 },
+      ...(EG.net_benefit ? [{ label: "El-Ganzouri ≥ 4 rule", data: EG.net_benefit, borderColor: "#eb6834", borderWidth: 2, pointRadius: 0 }] : []),
+      { label: "Always prepare", data: REF.treat_all, borderColor: "#52514e", borderDash: [4, 4], pointRadius: 0 },
       { label: "Never", data: REF.treat_none, borderColor: "#9aa5b1", pointRadius: 0 }
     ]},
     options: { maintainAspectRatio: false, scales: {
       x: { title: { display: true, text: "Risk threshold" } },
       y: { title: { display: true, text: "Net benefit" } } } }
   });
+
+  const STAB = {{ (v.stability or {}) | tojson }};
+  if (Object.keys(STAB).length) {
+    const shown = [[ACTIVE, "#2a78d6"], ["Ridge logistic v1 (L2, standardized)", "#52514e"], ["Random forest", "#1baf7a"]]
+      .filter(([n]) => STAB[n]);
+    const ds = [];
+    shown.forEach(([n, c]) => {
+      const b = STAB[n].band;
+      ds.push({ label: n + " — 2.5%", data: b.map(g => ({ x: g.p, y: g.lo })), borderColor: c, borderWidth: 1, pointRadius: 0 });
+      ds.push({ label: n, data: b.map(g => ({ x: g.p, y: g.hi })), borderColor: c, backgroundColor: c + "33",
+                borderWidth: 1, pointRadius: 0, fill: "-1" });
+    });
+    const top = Math.min(1, Math.max(...shown.flatMap(([n]) => STAB[n].band.map(g => Math.max(g.hi, g.p)))) * 1.05);
+    ds.push({ label: "Same risk every time", data: [{x: 0, y: 0}, {x: top, y: top}], borderColor: "#9aa5b1", borderDash: [6, 6], pointRadius: 0 });
+    new Chart(document.getElementById("stabChart"), {
+      type: "line", data: { datasets: ds },
+      options: { maintainAspectRatio: false, parsing: false,
+        plugins: { legend: { labels: { filter: i => !i.text.endsWith("— 2.5%") } }, tooltip: { enabled: false } },
+        scales: { x: lin("Risk from the final model (patient groups)", top), y: lin("Risk from the bootstrap models (95% band)", top) } }
+    });
+  }
 </script>
 {% endif %}
 

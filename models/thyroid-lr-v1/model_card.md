@@ -3,7 +3,7 @@
 Created: 2026-11-02 · penalized logistic regression (L2, C=0.0464) · protocol: SPEC §11
 
 ## Data
-- De Cassai et al., PLoS ONE 2019 (Padova, thyroid surgery; CC-BY 4.0), sha256 `1aed45c4f78f…`.
+- Published thyroid-surgery cohort [1] (CC-BY 4.0), sha256 `1aed45c4f78f…`.
 - 500 adults scheduled for thyroidectomy; 48 with Cormack 3–4 (9.6%), conventional curved blade.
 - Patients with an expected difficult intubation excluded by protocol.
 - Predictors: Mallampati III–IV, Mouth opening < 4 cm, Thyromental distance, Neck movement ≤ 90°, Cannot protrude the jaw, History of difficult intubation, BMI.
@@ -64,4 +64,7 @@ AUC computed within each fold; mean and 2.5–97.5% range across repeats (variab
 - Mallampati, neck movement and history of difficult intubation available only as yes/no.
 - Overall risk of bias high (PROBAST). Not externally validated. **Do not use for clinical decisions.**
 
-Source: De Cassai A et al., PLoS ONE 2019;14:e0212976, S1 Database (CC-BY 4.0).
+Superseded by thyroid-lr-v2 (SPEC §12).
+
+## References
+1. De Cassai A et al. PLoS ONE 2019;14(2):e0212976 (data: S1 Database, CC-BY 4.0).

@@ -8,10 +8,12 @@
        alt="Five boxes: 500 patients, prepare, fit a logistic model with L2 penalty, validate, export to the app">
 </figure>
 <ol>
-  <li><strong>Data.</strong> 500 adults before thyroid surgery in Padova; 48 had Cormack 3–4 with a curved blade.
+  <li><strong>Data.</strong> 500 adults before thyroid surgery [1]; 48 had Cormack 3–4 with a curved blade.
     Every sign was recorded <em>before</em> laryngoscopy.</li>
-  <li><strong>Prepare.</strong> Each sign is rescaled to mean 0 and standard deviation 1, so that the weights can be
-    compared and penalized fairly. No value is missing in these patients (for empty fields in the app see
+  <li><strong>Prepare.</strong> Yes/no signs stay 0 or 1; thyromental distance and BMI are rescaled (divided by twice
+    their standard deviation), so that one unit is a comparable step for every sign and the penalty treats them alike.
+    In the first version every sign was rescaled to standard deviation 1: a rare sign (only 6 patients with a history
+    of difficult intubation) then escaped the penalty and weighed far too much. No value is missing in these patients (for empty fields in the app see
     <a href="#missing">below</a>).</li>
   <li><strong>Fit.</strong> A logistic regression finds one weight per sign
     (<a href="{{ url_for('main.blog_post', slug='gradient-descent') }}">how it learns</a>), with a penalty that keeps
@@ -82,7 +84,7 @@
 
 <h2>Try it yourself: move the penalty</h2>
 {% if reg %}
-<p class="muted">Each position of the slider is a model actually trained on the {{ reg.n }} Padova patients
+<p class="muted">Each position of the slider is a model actually trained on the {{ reg.n }} patients
   ({{ reg.events }} with a difficult laryngoscopy). The boxes compare the AUC on the patients it learnt from with the
   AUC on patients it had never seen, measured as above ({{ reg.cv|replace("5-fold x ", "5 groups, reshuffled ") }} times).</p>
 <div class="gd-controls">
@@ -180,7 +182,7 @@
 {% endif %}
 
 <h2 id="missing">What if a sign is not given?</h2>
-<p>The 500 Padova patients have no missing values, but in the <a href="{{ url_for('main.predict') }}">Assess</a>
+<p>The 500 patients have no missing values, but in the <a href="{{ url_for('main.predict') }}">Assess</a>
   form a field can be left empty. Two options:</p>
 <ul>
   <li><strong>Fill the gap with the median</strong> of the training patients. For a yes/no sign the median is "no":
@@ -210,9 +212,9 @@
 {% endif %}
 {% endblock %}
 {% block references %}
+<li>{{ thyroid_reference }}</li>
 <li>Hoerl AE, Kennard RW. Ridge regression: biased estimation for nonorthogonal problems. Technometrics 1970;12:55-67.</li>
 <li>Steyerberg EW. Clinical Prediction Models, 2nd ed. Springer 2019 (chapters 13–14, shrinkage and penalization).</li>
 <li>Mercaldo SF, Blume JD. Missing data and prediction: the pattern submodel. Biostatistics 2020;21:236-52.</li>
 <li>Riley RD et al. Calculating the sample size required for developing a clinical prediction model. BMJ 2020;368:m441.</li>
-<li>Data: De Cassai A et al. PLoS ONE 2019;14:e0212976 (CC-BY 4.0).</li>
 {% endblock %}

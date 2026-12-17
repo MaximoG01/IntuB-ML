@@ -51,7 +51,7 @@
  "C": 0.046415888336127774,
  "threshold": 0.15,
  "training_data": {
-  "source": "De Cassai et al., PLoS ONE 2019 (Padova, thyroid surgery; CC-BY 4.0)",
+  "source": "Published thyroid-surgery cohort [1] (CC-BY 4.0)",
   "sha256": "1aed45c4f78f66ef237f1363108d6a75d10b24313ef28f5489eb616c29f4f05a",
   "n": 500,
   "events": 48,

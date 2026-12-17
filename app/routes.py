@@ -16,7 +16,7 @@ from app.ml import (
     InsufficientDataError,
 )
 from app.egri import egri_from_record, NECK_MOVEMENT_CHOICES, HISTORY_CHOICES
-from app.inference import active_model, study_models, teaching_data, predict as predict_proba
+from app.inference import THYROID_REFERENCE, active_model, study_models, teaching_data, predict as predict_proba
 
 bp = Blueprint("main", __name__)
 
@@ -499,7 +499,7 @@ LEARN_POSTS = [
      "subtitle": "Why with few events a network learns by heart, and how to see it."},
     {"slug": "obese-study", "title": "The obese-patient study: what we found",
      "subtitle": "Protocol, results, and why a negative result is still a result."},
-    {"slug": "thyroid-study", "title": "The thyroid-surgery study (Padova)",
+    {"slug": "thyroid-study", "title": "The thyroid-surgery study",
      "subtitle": "500 patients with the El-Ganzouri items: does the model beat the 1996 rule?"},
 ]
 
@@ -515,4 +515,5 @@ def blog_post(slug: str):
     if not post:
         abort(404)
     return render_template(f"learn/{slug}.html", post=post, posts=LEARN_POSTS,
-                           model=active_model(), teaching=teaching_data(), studies=study_models())
+                           model=active_model(), teaching=teaching_data(), studies=study_models(),
+                           thyroid_reference=THYROID_REFERENCE)

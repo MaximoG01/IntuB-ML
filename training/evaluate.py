@@ -11,7 +11,8 @@ from typing import Callable, Dict, List
 import numpy as np
 from sklearn.base import clone
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score, roc_curve
+from sklearn.metrics import (average_precision_score, brier_score_loss, precision_recall_curve, roc_auc_score,
+                             roc_curve)
 from sklearn.model_selection import RepeatedStratifiedKFold
 
 THRESHOLD = 0.15
@@ -26,6 +27,42 @@ def oof_predictions(model, X: np.ndarray, y: np.ndarray, n_splits=5, n_repeats=1
         m = clone(model).fit(X[tr], y[tr])
         out[i // n_splits, te] = m.predict_proba(X[te])[:, 1]
     return out
+
+
+def cv_predictions(model, X: np.ndarray, y: np.ndarray, n_splits=5, n_repeats=20, seed=42):
+    """
+    One pass of repeated stratified K-fold: out-of-fold probabilities (n_repeats, n_samples) and the AUC
+    within each test fold averaged per repeat (see fold_auc for why). Same folds as oof_predictions.
+    """
+    cv = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats, random_state=seed)
+    P = np.full((n_repeats, len(y)), np.nan)
+    aucs = np.empty((n_repeats, n_splits))
+    for i, (tr, te) in enumerate(cv.split(X, y)):
+        p = clone(model).fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
+        P[i // n_splits, te] = p
+        aucs[i // n_splits, i % n_splits] = roc_auc_score(y[te], p)
+    a = aucs.mean(axis=1)
+    return P, {"mean": float(a.mean()), "lo": float(np.percentile(a, 2.5)), "hi": float(np.percentile(a, 97.5))}
+
+
+GRID = np.round(np.linspace(0, 1, 51), 3)
+
+
+def mean_curves(y: np.ndarray, P: np.ndarray) -> Dict[str, List[float]]:
+    """
+    ROC and precision-recall curves averaged over the CV repeats (vertical averaging on a fixed grid).
+    ROC: sensitivity at each false-positive rate. PR: precision at each sensitivity (recall), taking the best
+    precision reachable at that recall or higher (the usual interpolation). Baseline of PR = prevalence.
+    """
+    tprs, precs = [], []
+    for p in np.atleast_2d(P):
+        fpr, tpr, _ = roc_curve(y, p)
+        tprs.append(np.interp(GRID, fpr, tpr))
+        prec, rec, _ = precision_recall_curve(y, p)
+        precs.append([float(prec[rec >= r].max()) for r in GRID])
+    return {"grid": GRID.tolist(), "tpr": np.mean(tprs, axis=0).round(4).tolist(),
+            "precision": np.mean(precs, axis=0).round(4).tolist(),
+            "auprc": float(np.mean([average_precision_score(y, p) for p in np.atleast_2d(P)]))}
 
 
 def calibration_slope_intercept(y: np.ndarray, p: np.ndarray):

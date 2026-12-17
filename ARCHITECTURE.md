@@ -29,9 +29,11 @@ Principio: **si allena in locale, online si usa e basta.**
 ```
 ┌──────────────── LOCALE (PC del ricercatore) ────────────────┐
 │ training/                                                   │
-│   thyroid.py     scarica lo studio tiroide Padova (CC-BY)  │
+│   thyroid.py     scarica lo studio tiroide [1] (CC-BY)     │
 │   laryngoscope.py scarica lo studio sugli obesi (MIT)       │
 │   vitaldb.py      scarica e pulisce VitalDB (CC-BY 4.0)     │
+│   preprocess.py   ItemScaler: segni sì/no 0/1, continue/2DS │
+│   stability.py    instabilità delle predizioni (bootstrap)  │
 │   pull_data.py    scarica i casi pseudonimizzati dall'API   │
 │   pipeline.py     pulizia → imputazione → spline → scaler   │
 │   compare.py      M0–M4, CV ripetuta, metriche SPEC §6      │

@@ -53,7 +53,7 @@ def neural_net_curves(X: np.ndarray, y: np.ndarray, inputs, seed=42, epochs=400)
 
 
 def regularization_path(X: np.ndarray, y: np.ndarray, inputs, chosen_C: float | None = None,
-                        n_points=25, n_repeats=5, seed=42) -> dict:
+                        n_points=25, n_repeats=5, seed=42, scaler=StandardScaler) -> dict:
     """Penalized logistic over a grid of L2 strengths: coefficients, apparent vs cross-validated AUC,
     spread of the predicted risks. Only aggregates leave this function (no patient rows)."""
     from sklearn.linear_model import LogisticRegression
@@ -61,7 +61,7 @@ def regularization_path(X: np.ndarray, y: np.ndarray, inputs, chosen_C: float | 
     from sklearn.model_selection import RepeatedStratifiedKFold
 
     def pipe(C):
-        return Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler()),
+        return Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", scaler()),
                          ("lr", LogisticRegression(C=C, max_iter=2000))])
 
     folds = list(RepeatedStratifiedKFold(n_splits=5, n_repeats=n_repeats, random_state=seed).split(X, y))
@@ -78,8 +78,8 @@ def regularization_path(X: np.ndarray, y: np.ndarray, inputs, chosen_C: float | 
 
 
 def material(X: np.ndarray, y: np.ndarray, inputs, gd_column: int, gd_label: str, source: str,
-             chosen_C: float | None = None) -> dict:
+             chosen_C: float | None = None, scaler=StandardScaler) -> dict:
     gd = gradient_descent(X[:, gd_column], y)
     gd["predictor"] = gd_label
     return {"source": source, "gradient_descent": gd, "neural_net": neural_net_curves(X, y, inputs),
-            "regularization": regularization_path(X, y, inputs, chosen_C)}
+            "regularization": regularization_path(X, y, inputs, chosen_C, scaler=scaler)}

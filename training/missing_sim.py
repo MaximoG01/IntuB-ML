@@ -1,5 +1,5 @@
 """
-What to do when a sign is missing at prediction time? Simulation on the Padova data (no missing values).
+What to do when a sign is missing at prediction time? Simulation on the thyroid-surgery data (no missing values).
 
     venv\\Scripts\\python.exe -m training.missing_sim
 
@@ -27,8 +27,8 @@ from training import thyroid
 N_REPEATS = 10
 
 
-def fit(X, y, C):
-    return Pipeline([("scale", StandardScaler()), ("lr", LogisticRegression(C=C, max_iter=2000))]).fit(X, y)
+def fit(X, y, C, scaler=StandardScaler):
+    return Pipeline([("scale", scaler()), ("lr", LogisticRegression(C=C, max_iter=2000))]).fit(X, y)
 
 
 def metrics(y, p) -> dict:
@@ -38,7 +38,9 @@ def metrics(y, p) -> dict:
     return {"auc": roc_auc_score(y, p), "o_e": y.sum() / p.sum(), "slope": slope}
 
 
-def run(X, y, C, seed=0):
+def run(X, y, C, seed=0, scaler=None):
+    """scaler(columns) -> a fresh scaler for those column indices; default StandardScaler."""
+    make = scaler or (lambda cols: StandardScaler())
     rng = np.random.default_rng(seed)
     k = X.shape[1]
     scenarios = [(f"no {FEATURE_LABELS[f]}", [j]) for j, f in enumerate(thyroid.FEATURES)] + \
@@ -50,11 +52,11 @@ def run(X, y, C, seed=0):
     for tr, te in folds:
         Xtr, ytr, Xte = X[tr], y[tr], X[te]
         med = np.median(Xtr, axis=0)
-        full = fit(Xtr, ytr, C)
+        full = fit(Xtr, ytr, C, lambda: make(list(range(k))))
 
         @lru_cache(maxsize=None)
         def sub(observed: tuple):
-            return fit(Xtr[:, list(observed)], ytr, C) if observed else None
+            return fit(Xtr[:, list(observed)], ytr, C, lambda: make(list(observed))) if observed else None
 
         def predict_sub(mask):  # mask[i, j] True = missing
             out = np.empty(len(mask))
@@ -86,9 +88,10 @@ def run(X, y, C, seed=0):
 def main():
     df = thyroid.load()
     X, y = df[thyroid.FEATURES].to_numpy(dtype=float), df["difficult"].to_numpy(dtype=int)
+    from training.run_thyroid import item_scaler  # same scaling as the active model (v2)
     C = active_model()["C"]
-    res = run(X, y, C)
-    print(f"Padova, {len(y)} patients, {y.sum()} events; 5-fold CV x {N_REPEATS}; C = {C:.3f}")
+    res = run(X, y, C, scaler=item_scaler)
+    print(f"Thyroid surgery, {len(y)} patients, {y.sum()} events; 5-fold CV x {N_REPEATS}; C = {C:.3f}")
     print(f"{'scenario':38s} {'method':9s} {'AUC':>6s} {'O/E':>6s} {'slope':>6s}")
     for (s, m), r in res.items():
         print(f"{s:38s} {m:9s} {r['auc']:6.3f} {r['o_e']:6.2f} {r['slope']:6.2f}")

@@ -1,13 +1,13 @@
 {% extends "learn/_post.html" %}
 {% block post %}
-{% set model = studies.get("thyroid-lr-v1") %}
+{% set model = studies.get("thyroid-lr-v2") or studies.get("thyroid-lr-v1") %}
 {% if model %}
 {% set td = model.training_data %}{% set v = model.validation %}
 {% set r = v.results[model.primary] %}{% set m0 = v.egri_rule %}
 
 <h2>The data</h2>
-<p>Prospective study from Padova University Hospital: {{ td.n }} adults scheduled for thyroidectomy, assessed at the
-  anaesthesia visit with almost all the El-Ganzouri items. Cormack 3–4 with a conventional curved blade:
+<p>A published prospective study [1]: {{ td.n }} adults scheduled for thyroidectomy, assessed at the anaesthesia visit
+  with almost all the El-Ganzouri items [2]. Cormack 3–4 with a conventional curved blade:
   <strong>{{ td.events }} patients ({{ "%.1f"|format(td.prevalence * 100) }}%)</strong>. The authors published the data
   together with the article, as the journal requires: that is why we can use them.</p>
 <p class="card">By protocol, <strong>patients with an expected difficult intubation were excluded</strong>. So the most
@@ -16,18 +16,34 @@
   <a href="{{ url_for('main.blog_post', slug='bias-probast') }}">PROBAST</a>).</p>
 
 <h2>The protocol, written first</h2>
-<p>Primary model: penalized logistic regression on 7 predictors ({{ model.features|map("feature_label")|join(", ") }}).
-  Clinical reference: the El-Ganzouri ≥ 4 rule as it is. Everything was fixed in SPEC §11 before looking at the results.</p>
+<p>Primary model: ridge (L2-penalized) logistic regression on 7 predictors
+  ({{ model.features|map("feature_label")|join(", ") }}). Clinical reference: the El-Ganzouri ≥ 4 rule as it is.
+  Everything was fixed in SPEC §11 before looking at the results.</p>
+
+{% if model.changes %}
+<h2>Version 2: what we changed, and why</h2>
+<p>Used in the app, version 1 jumped on a single answer: "Questionable" history of difficult intubation took a patient
+  without other signs from 7% to 39%. The cause: only 6 of the 500 patients had a history of difficult intubation
+  (4 of them with Cormack 3–4), and the way the signs were rescaled let that rare sign escape the penalty.</p>
+<ul>{% for c in model.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+<p class="muted">These changes were decided after seeing version 1, so they are a declared amendment to the protocol
+  (SPEC §12), not part of the original plan.</p>
+{% endif %}
 
 <h2>What we found</h2>
 <div class="table-wrap">
 <table class="table">
-  <thead><tr><th>Model</th><th>AUC</th><th>Sensitivity @15%</th><th>Flagged @15%</th></tr></thead>
+  <thead><tr><th>Model</th><th>Type</th><th>AUC</th><th>Sensitivity @15%</th><th>Flagged @15%</th></tr></thead>
   <tbody>
-    <tr><td>El-Ganzouri ≥ 4, 1996 rule</td><td>{{ "%.2f"|format(m0.auc) }}</td>
+    <tr><td>El-Ganzouri ≥ 4, 1996 rule</td><td class="muted small">rule</td><td>{{ "%.2f"|format(m0.auc) }}</td>
       <td>{{ "%.0f"|format(m0.sensitivity * 100) }}%</td><td>{{ "%.0f"|format(m0.flagged * 100) }}%</td></tr>
+    {% if m0.score_auc %}
+    <tr><td>El-Ganzouri score 0–12 (rebuilt, untrained)</td><td class="muted small">score</td>
+      <td>{{ "%.2f"|format(m0.score_auc.auc) }}</td><td>—</td><td>—</td></tr>
+    {% endif %}
     {% for name, res in v.results.items() if not name.startswith("No model") %}
     <tr {% if name == model.primary %}class="row-active"{% endif %}><td>{{ name }}</td>
+      <td class="muted small">{{ res.family or "" }}</td>
       <td>{{ "%.2f"|format(res.auc_fold.mean) }}</td>
       <td>{{ "%.0f"|format(res.metrics.sensitivity.mean * 100) }}%</td>
       <td>{{ "%.0f"|format(res.metrics.flagged.mean * 100) }}%</td></tr>
@@ -35,14 +51,23 @@
   </tbody>
 </table>
 </div>
-<p class="muted small">Models: AUC computed within the cross-validation folds (5 × 20). The 1996 rule is not trained, so
-  its AUC is computed directly on all patients.</p>
+<p class="muted small">Models: AUC computed within the cross-validation folds (5 × 20). The 1996 rule and the rebuilt
+  score are not trained, so their AUC is computed directly on all patients. Curves (ROC, precision-recall, decision
+  curve) on the <a href="{{ url_for('main.analytics') }}">Model page</a>.</p>
 <ul>
+  <li><strong>Linear or not?</strong> Non-linear models (decision tree, random forest, gradient boosting, kernel SVM,
+    neural network) do not beat the penalized logistic regression: with 48 events there is not enough information to
+    learn interactions or curves, only to estimate a few weights.</li>
   <li><strong>Optimism</strong>: the primary model has AUC {{ "%.2f"|format(v.optimism.auc.apparent) }} on the training
     data and {{ "%.2f"|format(v.optimism.auc.corrected) }} after bootstrap correction; without penalization the corrected
     calibration slope would be {{ "%.2f"|format(v.optimism_unpenalized.cal_slope.corrected) }}.</li>
+  {% if v.stability %}{% set s2 = v.stability[model.primary] %}
+  <li><strong>Stability</strong> [3]: refitting on {{ s2.n_boot }} resamples, a patient's risk changes on average by
+    {{ "%.1f"|format(s2.mape * 100) }} percentage points (most unstable tenth: {{ "%.1f"|format(s2.mape_p90 * 100) }}).
+    Details and comparison with the other methods on the <a href="{{ url_for('main.analytics') }}">Model page</a>.</li>
+  {% endif %}
   <li><strong>Neck circumference</strong> (thyroid only): added to the model it brings the AUC to
-    {{ "%.2f"|format(v.thyroid_model.auc_fold.mean) }} (corrected {{ "%.2f"|format(v.thyroid_model.optimism.auc.corrected) }}).</li>
+    {{ "%.2f"|format(v.thyroid_model.auc_fold.mean) }}.</li>
   <li><strong>VitalDB model</strong> (demographics only) on these patients: AUC
     {{ "%.2f"|format(v.external_vitaldb.auc_ci.auc) }}, mean predicted risk
     {{ "%.1f"|format(v.external_vitaldb.mean_predicted * 100) }}% vs {{ "%.1f"|format(v.external_vitaldb.observed * 100) }}%.</li>
@@ -50,15 +75,25 @@
 </ul>
 
 <h2>Odds ratios of the primary model</h2>
-<p class="muted">Odds ratio per standard deviation of each variable (variables are standardized before the penalty).
-  For yes/no variables the standard deviation depends on how common "yes" is: read the ORs as direction and relative
-  strength, not as the effect of going from no to yes. In brackets the bootstrap 95% interval.</p>
+{% if model.effects %}
+<p class="muted">How much each sign multiplies the odds of Cormack 3–4, the others being equal. In brackets the bootstrap
+  95% interval: wide = few patients with that sign.</p>
 <ul>
-  {% for f, c in model.coef.items() %}
-    <li>{{ f|feature_label }}: OR {{ "%.2f"|format(c|exp) }}
-      <span class="muted">({{ "%.2f"|format(model.coef_ci[f].lo|exp) }}–{{ "%.2f"|format(model.coef_ci[f].hi|exp) }})</span></li>
+  {% for e in model.effects %}
+    <li>{{ e.feature|feature_label }} ({{ e.per }}): OR {{ "%.2f"|format(e.or) }}
+      <span class="muted">({{ "%.2f"|format(e.lo) }}–{{ "%.2f"|format(e.hi) }})</span></li>
   {% endfor %}
 </ul>
+<p class="muted">"Cannot protrude the jaw" comes out below 1 (apparently protective): it is noise. Only 33 patients had
+  it, 3 of them with Cormack 3–4, the same frequency as the others. It stays in the model because it was fixed in the
+  protocol; the penalty keeps its weight small.</p>
+{% else %}
+<ul>
+  {% for f, c in model.coef.items() %}
+    <li>{{ f|feature_label }}: OR {{ "%.2f"|format(c|exp) }} per SD</li>
+  {% endfor %}
+</ul>
+{% endif %}
 <p>A model is compared with the rule the clinician knows: a new model makes sense only if it does better than
   El-Ganzouri while flagging the same share of patients. Overall risk of bias:
   <strong>{{ model.probast.overall.risk }}</strong>. All the numbers: <code>models/{{ model.name }}/model_card.md</code>.</p>
@@ -67,7 +102,9 @@
 {% endif %}
 {% endblock %}
 {% block references %}
-<li>De Cassai A et al. Prediction of difficult tracheal intubations in thyroid surgery. Predictive value of neck
-  circumference to thyromental distance ratio. PLoS ONE 2019;14:e0212976 (data: S1 Database, CC-BY 4.0).</li>
-<li>El-Ganzouri AR et al. Anesth Analg 1996;82:1197-204.</li>
+<li>{{ thyroid_reference }}</li>
+<li>El-Ganzouri AR et al. Preoperative airway assessment: predictive value of a multivariate risk index.
+  Anesth Analg 1996;82:1197-204.</li>
+<li>Riley RD, Collins GS. Stability of clinical prediction models developed using statistical or machine learning
+  methods. Biom J 2023;65:e2200302.</li>
 {% endblock %}

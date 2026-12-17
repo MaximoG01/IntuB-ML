@@ -1,0 +1,56 @@
+cff-version: 1.2.0
+message: "If you use this software or its models, please cite it as below, and cite the data sources listed in references."
+title: "intuB-ML: prediction of difficult laryngoscopy (Cormack-Lehane 3-4) from bedside airway signs"
+abstract: >-
+  Research and teaching project, not a medical device. A Flask app and an offline training pipeline that compare
+  penalized logistic regression, El-Ganzouri's index and machine-learning models (decision tree, random forest,
+  gradient boosting, kernel SVM, neural network) for predicting difficult direct laryngoscopy, with repeated
+  cross-validation, bootstrap optimism correction, calibration, decision curves and prediction-stability analysis.
+type: software
+authors:
+  - given-names: Massimo
+    family-names: Giacon
+version: 0.2.0
+date-released: 2026-12-17
+license: MIT
+repository-code: "https://github.com/MaximoG01/IntuB-ML"
+keywords:
+  - difficult airway
+  - laryngoscopy
+  - clinical prediction model
+  - logistic regression
+  - TRIPOD+AI
+references:
+  - type: article
+    title: "Prediction of difficult tracheal intubations in thyroid surgery. Predictive value of neck circumference to thyromental distance ratio"
+    authors:
+      - family-names: De Cassai
+        given-names: Alessandro
+      - name: "et al."
+    journal: PLoS ONE
+    year: 2019
+    volume: 14
+    issue: 2
+    start: e0212976
+    doi: 10.1371/journal.pone.0212976
+    notes: "Source of the training data (S1 Database, CC-BY 4.0)."
+  - type: article
+    title: "Preoperative airway assessment: predictive value of a multivariate risk index"
+    authors:
+      - family-names: El-Ganzouri
+        given-names: Abdel R.
+      - name: "et al."
+    journal: Anesthesia & Analgesia
+    year: 1996
+    volume: 82
+    start: 1197
+    end: 1204
+  - type: dataset
+    title: "VitalDB, a high-fidelity multi-parameter vital signs database in surgical patients"
+    authors:
+      - family-names: Lee
+        given-names: Hyung-Chul
+      - name: "et al."
+    journal: Scientific Data
+    year: 2022
+    notes: "PhysioNet, CC-BY 4.0; used for a comparison model only."

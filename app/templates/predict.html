@@ -29,7 +29,14 @@
               {% if c.imputed %}<span class="muted">(missing: median used)</span>{% endif %}</li>
           {% endif %}{% endfor %}
         </ul>
-        {% set omitted = result.contributions|selectattr("omitted")|map(attribute="label")|list %}
+        {% set questionable = request.form.get("history_difficult") == "1"
+             and "history_difficult" in (model.features if model else []) %}
+        {% if questionable %}
+          <p class="muted small">History of difficult intubation <strong>questionable</strong>: not counted. The training
+            data record only "yes" or "no", so the risk comes from a model without this sign. A doubtful history is still
+            a clinical reason to prepare plan B.</p>
+        {% endif %}
+        {% set omitted = result.contributions|selectattr("omitted")|rejectattr("feature", "equalto", "history_difficult" if questionable else "")|map(attribute="label")|list %}
         {% if omitted %}
           <p class="muted small">Not given: {{ omitted|join(", ") }}. The risk comes from a model fitted without
             {{ "it" if omitted|length == 1 else "them" }}, not from guessing the value.</p>
@@ -53,7 +60,8 @@
     {% set td = model.training_data %}
     {% set r = model.validation.results[model.primary or "Penalized logistic (L2)"] %}
     <p class="muted small model-note">
-      Model <strong>{{ model.name }}</strong>: trained on {{ td.source }} ({{ td.n }} patients{% if td.population %}, {{ td.population }}{% endif %}),
+      Model <strong>{{ model.name }}</strong>: trained on {{ td.source|lower if td.reference else td.source }}{% if td.reference %}
+      <a href="{{ url_for('main.analytics') }}#refs">[{{ td.reference }}]</a>{% endif %} ({{ td.n }} patients{% if td.population %}, {{ td.population }}{% endif %}),
       variables: {{ model.features|map("feature_label")|join(", ") }}{% if model.fixed %}
       (prediction for a Macintosh blade){% endif %}.
       {% set auc = (r.auc_fold or r.metrics.auc).mean %}

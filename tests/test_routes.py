@@ -85,3 +85,23 @@ def test_admin_creates_user(app, logged_in):
     assert logged_in.post("/users", data=data).status_code == 302
     assert User.query.filter_by(email="nuova@example.org").first().check_password("temporanea1")
     assert "already exists" in logged_in.post("/users", data=data).get_data(as_text=True)
+
+
+def test_questionable_history_is_not_counted(client):
+    from app.inference import active_model
+    if "history_difficult" not in (active_model() or {}).get("features", []):
+        return  # only the v2 model leaves a questionable history out
+    page = lambda h: client.post("/predict", data={**ASSESSMENT, "history_difficult": h}).get_data(as_text=True)
+    body = page("1")
+    assert "questionable</strong>: not counted" in body
+    assert "Not given: History" not in body
+
+
+def test_pages_do_not_name_the_data_authors(client):
+    # SPEC §12: the thyroid-surgery data are cited only as a numbered reference
+    from app.routes import LEARN_POSTS
+    for url in ["/", "/predict", "/analytics"] + [f"/blog/{p['slug']}" for p in LEARN_POSTS]:
+        body = client.get(url).get_data(as_text=True)
+        assert "Padova" not in body, url
+        text = body.split('class="refs"')[0]  # the reference list itself may carry the citation
+        assert "Cassai" not in text, url

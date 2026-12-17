@@ -27,6 +27,7 @@ FEATURE_LABELS = {
     "neck_limited": "Neck movement ≤ 90°",
     "no_prognath": "Cannot protrude the jaw",
     "history_difficult_any": "History of difficult intubation",
+    "history_difficult": "History of difficult intubation",
 }
 
 
@@ -44,7 +45,13 @@ def load_model(name: str) -> dict:
     return json.loads((MODELS_DIR / name / "model.json").read_text(encoding="utf-8"))
 
 
-STUDY_MODELS = ("thyroid-lr-v1", "laryngoscope-lr-v1")
+# Source of the active model's training data: cited as a numbered reference, not named in the text (SPEC §12)
+THYROID_REFERENCE = ("De Cassai A, Papaccio F, Betteto G, Schiavolin C, Iacobone M, Carron M. Prediction of difficult "
+                     "tracheal intubations in thyroid surgery. Predictive value of neck circumference to thyromental "
+                     "distance ratio. PLoS ONE 2019;14(2):e0212976. doi:10.1371/journal.pone.0212976 "
+                     "(data: S1 Database, CC-BY 4.0)")
+
+STUDY_MODELS = ("thyroid-lr-v2", "thyroid-lr-v1", "laryngoscope-lr-v1")
 
 
 @lru_cache(maxsize=1)
@@ -81,13 +88,15 @@ def record_features(r) -> Dict[str, Optional[float]]:
     history = getattr(r, "history_difficult", None)
     flag = lambda cond, value: None if value is None else float(cond)  # noqa: E731
     return {
-        # yes/no items as in the Padova dataset (SPEC §11)
+        # yes/no items as in the thyroid-surgery dataset (SPEC §11)
         "mallampati_ge3": flag(mallampati is not None and mallampati >= 3, mallampati),
         "mouth_lt4": flag(dii is not None and dii < 4, dii),
         "dtm": float(dtm) if dtm is not None else None,
         "neck_limited": flag(neck is not None and neck >= 1, neck),  # 0 = > 90°
         "no_prognath": flag(prognath is False, prognath),
-        "history_difficult_any": flag(history is not None and history >= 1, history),  # doubtful or certain
+        "history_difficult_any": flag(history is not None and history >= 1, history),  # v1: doubtful = yes
+        # v2 (SPEC §12): the data record only yes/no, so "Questionable" (1) is left out, not counted as "yes"
+        "history_difficult": None if history is None or history == 1 else float(history == 2),
 
         "age": float(r.age) if r.age is not None else None,
         "sex_male": 1.0 if sex == "M" else 0.0 if sex == "F" else None,

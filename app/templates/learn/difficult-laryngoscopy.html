@@ -63,7 +63,7 @@
 
 <h2>Why the population matters</h2>
 <p>The frequency of Cormack 3–4 changes a lot between populations: in VitalDB (general surgery, Korea) it was 2.5%; in the
-  500 thyroid-surgery patients from Padova 9.6%; in the 99 obese patients 18%. A model trained where the outcome is rare
+  500 thyroid-surgery patients [4] 9.6%; in the 99 obese patients 18%. A model trained where the outcome is rare
   underestimates the risk where it is common: you can see it in the results pages
   (<a href="{{ url_for('main.blog_post', slug='obese-study') }}">obese</a>,
   <a href="{{ url_for('main.blog_post', slug='thyroid-study') }}">thyroid</a>).</p>
@@ -74,4 +74,5 @@
   class 4 added by Samsoon GL, Young JR. Anaesthesia 1987;42:487-90.</li>
 <li>El-Ganzouri AR et al. Preoperative airway assessment: predictive value of a multivariate risk index.
   Anesth Analg 1996;82:1197-204.</li>
+<li>{{ thyroid_reference }}</li>
 {% endblock %}
